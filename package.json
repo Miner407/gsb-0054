@@ -1,0 +1,14 @@
+{
+  "name": "store-attendance-system",
+  "version": "1.0.0",
+  "description": "门店排班考勤与异常工时系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/api-test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "sql.js": "^1.11.0"
+  }
+}

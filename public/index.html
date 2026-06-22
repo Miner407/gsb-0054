@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>门店排班考勤与异常工时系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f2f5;color:#333}
+.app{display:flex;height:100vh}
+.sidebar{width:220px;background:#001529;color:#fff;padding:0;flex-shrink:0;overflow-y:auto}
+.sidebar h2{padding:20px 16px;font-size:16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.sidebar nav{padding:8px 0}
+.sidebar nav a{display:block;padding:12px 24px;color:rgba(255,255,255,.65);text-decoration:none;font-size:14px;cursor:pointer;transition:all .2s}
+.sidebar nav a:hover,.sidebar nav a.active{color:#fff;background:#1890ff}
+.main{flex:1;overflow-y:auto;padding:24px}
+.page-title{font-size:22px;font-weight:600;margin-bottom:20px;color:#1a1a1a}
+.card{background:#fff;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.card-header h3{font-size:16px;font-weight:600}
+.btn{padding:6px 16px;border:none;border-radius:4px;cursor:pointer;font-size:13px;transition:all .2s}
+.btn-primary{background:#1890ff;color:#fff}
+.btn-primary:hover{background:#40a9ff}
+.btn-success{background:#52c41a;color:#fff}
+.btn-danger{background:#ff4d4f;color:#fff}
+.btn-warning{background:#faad14;color:#fff}
+.btn-sm{padding:4px 10px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #f0f0f0}
+th{background:#fafafa;font-weight:600;color:#666;font-size:12px;text-transform:uppercase}
+tr:hover{background:#f5f5f5}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-success{background:#f6ffed;color:#52c41a;border:1px solid #b7eb8f}
+.badge-danger{background:#fff2f0;color:#ff4d4f;border:1px solid #ffa39e}
+.badge-warning{background:#fffbe6;color:#faad14;border:1px solid #ffe58f}
+.badge-info{background:#e6f7ff;color:#1890ff;border:1px solid #91d5ff}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;margin-bottom:4px;font-size:13px;color:#666;font-weight:500}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:6px 10px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px}
+.form-group input:focus,.form-group select:focus{border-color:#1890ff;outline:none;box-shadow:0 0 0 2px rgba(24,144,255,.2)}
+.form-row{display:flex;gap:12px;flex-wrap:wrap}
+.form-row .form-group{flex:1;min-width:150px}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center}
+.modal{background:#fff;border-radius:8px;padding:24px;width:520px;max-width:90vw;max-height:80vh;overflow-y:auto}
+.modal h3{margin-bottom:16px;font-size:16px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:16px}
+.stat-card{background:#fff;border-radius:8px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.stat-card .stat-value{font-size:28px;font-weight:700;color:#1890ff}
+.stat-card .stat-label{font-size:13px;color:#999;margin-top:4px}
+.stat-card.warning .stat-value{color:#faad14}
+.stat-card.danger .stat-value{color:#ff4d4f}
+.stat-card.success .stat-value{color:#52c41a}
+.schedule-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.schedule-day{min-height:80px;border:1px solid #e8e8e8;border-radius:4px;padding:4px;font-size:11px}
+.schedule-day .day-header{font-weight:600;font-size:12px;padding:2px 4px;background:#f5f5f5;margin:-4px -4px 4px -4px;border-radius:4px 4px 0 0}
+.schedule-item{padding:2px 4px;margin:2px 0;border-radius:2px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.schedule-item.shift-morning{background:#e6f7ff;color:#1890ff}
+.schedule-item.shift-afternoon{background:#f6ffed;color:#52c41a}
+.schedule-item.shift-night{background:#f9f0ff;color:#722ed1}
+.schedule-item.shift-cross{background:#fff7e6;color:#fa8c16}
+.tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid #f0f0f0}
+.tabs .tab{padding:8px 20px;cursor:pointer;font-size:14px;color:#999;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s}
+.tabs .tab:hover{color:#1890ff}
+.tabs .tab.active{color:#1890ff;border-bottom-color:#1890ff;font-weight:600}
+.hidden{display:none!important}
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:flex-end}
+.filter-bar .form-group{margin-bottom:0;min-width:120px}
+.empty-state{text-align:center;padding:40px;color:#999;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <h2>门店排班考勤系统</h2>
+    <nav>
+      <a class="active" onclick="showPage('dashboard')">📊 统计看板</a>
+      <a onclick="showPage('stores')">🏪 门店管理</a>
+      <a onclick="showPage('employees')">👥 员工管理</a>
+      <a onclick="showPage('positions')">📋 岗位管理</a>
+      <a onclick="showPage('shifts')">🕐 班次管理</a>
+      <a onclick="showPage('schedule')">📅 排班日历</a>
+      <a onclick="showPage('attendance')">⏰ 考勤明细</a>
+      <a onclick="showPage('leaves')">📝 请假调班</a>
+      <a onclick="showPage('abnormal')">⚠️ 异常处理</a>
+    </nav>
+  </div>
+  <div class="main">
+    <div id="page-dashboard" class="page-content">
+      <h1 class="page-title">统计看板</h1>
+      <div class="filter-bar">
+        <div class="form-group"><label>门店</label><select id="dash-store" onchange="loadDashboard()"></select></div>
+        <div class="form-group"><label>开始日期</label><input type="date" id="dash-start"></div>
+        <div class="form-group"><label>结束日期</label><input type="date" id="dash-end"></div>
+        <button class="btn btn-primary" onclick="loadDashboard()">查询</button>
+      </div>
+      <div class="stats-grid" id="dash-stats"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card"><div class="card-header"><h3>加班排行</h3></div><div id="dash-overtime"></div></div>
+        <div class="card"><div class="card-header"><h3>岗位缺口</h3></div><div id="dash-gaps"></div></div>
+      </div>
+      <div class="card"><div class="card-header"><h3>审批待办</h3></div><div id="dash-pending"></div></div>
+    </div>
+
+    <div id="page-stores" class="page-content hidden">
+      <h1 class="page-title">门店管理</h1>
+      <div class="card">
+        <div class="card-header"><h3>门店列表</h3><button class="btn btn-primary" onclick="showStoreModal()">新增门店</button></div>
+        <table><thead><tr><th>ID</th><th>名称</th><th>地址</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="stores-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <div id="page-employees" class="page-content hidden">
+      <h1 class="page-title">员工管理</h1>
+      <div class="card">
+        <div class="card-header"><h3>员工列表</h3><button class="btn btn-primary" onclick="showEmployeeModal()">新增员工</button></div>
+        <table><thead><tr><th>ID</th><th>姓名</th><th>门店</th><th>电话</th><th>角色</th><th>操作</th></tr></thead><tbody id="employees-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <div id="page-positions" class="page-content hidden">
+      <h1 class="page-title">岗位管理</h1>
+      <div class="card">
+        <div class="card-header"><h3>岗位列表</h3><button class="btn btn-primary" onclick="showPositionModal()">新增岗位</button></div>
+        <table><thead><tr><th>ID</th><th>门店</th><th>名称</th><th>最低人数</th><th>操作</th></tr></thead><tbody id="positions-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <div id="page-shifts" class="page-content hidden">
+      <h1 class="page-title">班次管理</h1>
+      <div class="card">
+        <div class="card-header"><h3>班次列表</h3><button class="btn btn-primary" onclick="showShiftModal()">新增班次</button></div>
+        <table><thead><tr><th>ID</th><th>门店</th><th>名称</th><th>开始</th><th>结束</th><th>跨天</th><th>操作</th></tr></thead><tbody id="shifts-tbody"></tbody></table>
+      </div>
+    </div>
+
+    <div id="page-schedule" class="page-content hidden">
+      <h1 class="page-title">排班日历</h1>
+      <div class="filter-bar">
+        <div class="form-group"><label>门店</label><select id="sch-store" onchange="loadSchedule()"></select></div>
+        <div class="form-group"><label>周开始日期</label><input type="date" id="sch-week" onchange="loadSchedule()"></div>
+        <button class="btn btn-primary" onclick="loadSchedule()">查询</button>
+        <button class="btn btn-success" onclick="showGenerateWeekModal()">生成周排班</button>
+        <button class="btn btn-warning" onclick="copyWeekSchedule()">复制上周排班</button>
+      </div>
+      <div class="card"><div id="schedule-calendar"></div></div>
+    </div>
+
+    <div id="page-attendance" class="page-content hidden">
+      <h1 class="page-title">考勤明细</h1>
+      <div class="filter-bar">
+        <div class="form-group"><label>门店</label><select id="att-store" onchange="loadAttendance()"></select></div>
+        <div class="form-group"><label>开始日期</label><input type="date" id="att-start"></div>
+        <div class="form-group"><label>结束日期</label><input type="date" id="att-end"></div>
+        <button class="btn btn-primary" onclick="loadAttendance()">查询</button>
+      </div>
+      <div class="card"><table><thead><tr><th>ID</th><th>员工</th><th>日期</th><th>上班</th><th>下班</th><th>状态</th></tr></thead><tbody id="attendance-tbody"></tbody></table></div>
+    </div>
+
+    <div id="page-leaves" class="page-content hidden">
+      <h1 class="page-title">请假调班</h1>
+      <div class="tabs">
+        <div class="tab active" onclick="switchLeaveTab('leaves')">请假申请</div>
+        <div class="tab" onclick="switchLeaveTab('swaps')">调班申请</div>
+      </div>
+      <div id="leave-tab-leaves">
+        <div class="card">
+          <div class="card-header"><h3>请假列表</h3><button class="btn btn-primary" onclick="showLeaveModal()">新增请假</button></div>
+          <table><thead><tr><th>ID</th><th>员工</th><th>类型</th><th>开始</th><th>结束</th><th>原因</th><th>状态</th><th>操作</th></tr></thead><tbody id="leaves-tbody"></tbody></table>
+        </div>
+      </div>
+      <div id="leave-tab-swaps" class="hidden">
+        <div class="card">
+          <div class="card-header"><h3>调班列表</h3><button class="btn btn-primary" onclick="showSwapModal()">新增调班</button></div>
+          <table><thead><tr><th>ID</th><th>申请人</th><th>目标人</th><th>原因</th><th>状态</th><th>操作</th></tr></thead><tbody id="swaps-tbody"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="page-abnormal" class="page-content hidden">
+      <h1 class="page-title">异常处理</h1>
+      <div class="filter-bar">
+        <div class="form-group"><label>门店</label><select id="abn-store" onchange="loadAbnormal()"></select></div>
+        <div class="form-group"><label>状态</label><select id="abn-status" onchange="loadAbnormal()"><option value="">全部</option><option value="pending">待处理</option><option value="resolved">已处理</option><option value="dismissed">已忽略</option></select></div>
+        <button class="btn btn-primary" onclick="loadAbnormal()">查询</button>
+      </div>
+      <div class="card"><table><thead><tr><th>ID</th><th>员工</th><th>日期</th><th>类型</th><th>时长(h)</th><th>描述</th><th>状态</th><th>操作</th></tr></thead><tbody id="abnormal-tbody"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-container"></div>
+
+<script>
+const API = '/api';
+let storesCache = [];
+let employeesCache = [];
+let positionsCache = [];
+let shiftsCache = [];
+
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  return res.json();
+}
+
+function showPage(page) {
+  document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+  document.getElementById('page-' + page).classList.remove('hidden');
+  document.querySelectorAll('.sidebar nav a').forEach(a => a.classList.remove('active'));
+  event.target.classList.add('active');
+  const loaders = { dashboard: loadDashboard, stores: loadStores, employees: loadEmployees, positions: loadPositions, shifts: loadShifts, schedule: loadSchedule, attendance: loadAttendance, leaves: loadLeaves, abnormal: loadAbnormal };
+  if (loaders[page]) loaders[page]();
+}
+
+function statusBadge(status) {
+  const map = { normal: ['正常','success'], late: ['迟到','danger'], early: ['早退','warning'], missing: ['缺卡','danger'], late_early: ['迟到早退','danger'], pending: ['待处理','warning'], approved: ['已批准','success'], rejected: ['已拒绝','danger'], resolved: ['已处理','success'], dismissed: ['已忽略','info'] };
+  const [text, cls] = map[status] || [status, 'info'];
+  return `<span class="badge badge-${cls}">${text}</span>`;
+}
+
+function leaveTypeName(type) {
+  const map = { sick: '病假', personal: '事假', annual: '年假', other: '其他' };
+  return map[type] || type;
+}
+
+function abnormalTypeName(type) {
+  const map = { late: '迟到', early: '早退', missing: '缺卡', overtime: '加班', leave: '请假', cross_day: '跨天' };
+  return map[type] || type;
+}
+
+async function loadStoreSelects() {
+  const r = await api('/stores');
+  storesCache = r.data || [];
+  const opts = '<option value="">选择门店</option>' + storesCache.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  ['dash-store','sch-store','att-store','abn-store'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts;
+  });
+  if (storesCache.length > 0) {
+    ['dash-store','sch-store','att-store','abn-store'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = storesCache[0].id;
+    });
+  }
+}
+
+async function loadDashboard() {
+  const storeId = document.getElementById('dash-store').value;
+  if (!storeId) return;
+  const start = document.getElementById('dash-start').value || new Date().toISOString().slice(0,10);
+  const end = document.getElementById('dash-end').value || new Date().toISOString().slice(0,10);
+  const r = await api(`/statistics/dashboard?store_id=${storeId}&start_date=${start}&end_date=${end}`);
+  const d = r.data || {};
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="stat-card success"><div class="stat-value">${d.total_employees||0}</div><div class="stat-label">员工总数</div></div>
+    <div class="stat-card"><div class="stat-value">${d.total_scheduled||0}</div><div class="stat-label">排班人次</div></div>
+    <div class="stat-card success"><div class="stat-value">${d.attendance_rate||0}%</div><div class="stat-label">出勤率</div></div>
+    <div class="stat-card danger"><div class="stat-value">${d.pending_abnormal||0}</div><div class="stat-label">异常待处理</div></div>
+    <div class="stat-card warning"><div class="stat-value">${d.pending_leaves||0}</div><div class="stat-label">请假待审批</div></div>
+    <div class="stat-card warning"><div class="stat-value">${d.pending_swaps||0}</div><div class="stat-label">调班待审批</div></div>`;
+  const overtime = (d.overtime_ranking||[]).map((o,i) => `<tr><td>${i+1}</td><td>${o.employee_name}</td><td>${(o.total_overtime_hours||0).toFixed(1)}h</td></tr>`).join('');
+  document.getElementById('dash-overtime').innerHTML = overtime ? `<table><thead><tr><th>#</th><th>员工</th><th>加班时长</th></tr></thead><tbody>${overtime}</tbody></table>` : '<div class="empty-state">暂无加班记录</div>';
+  const gaps = (d.staff_gaps||[]).map(g => `<tr><td>${g.position_name}</td><td>${g.current}</td><td>${g.required}</td><td><span class="badge badge-danger">缺${g.gap}人</span></td></tr>`).join('');
+  document.getElementById('dash-gaps').innerHTML = gaps ? `<table><thead><tr><th>岗位</th><th>当前</th><th>最低</th><th>缺口</th></tr></thead><tbody>${gaps}</tbody></table>` : '<div class="empty-state">暂无岗位缺口</div>';
+  let pendingHtml = '';
+  if (d.pending_leaves > 0 || d.pending_swaps > 0) {
+    const lr = await api(`/statistics/pending-approvals?store_id=${storeId}`);
+    const ld = lr.data || {};
+    pendingHtml = (ld.leaves||[]).map(l => `<tr><td>${l.employee_name}</td><td>${leaveTypeName(l.type)}</td><td>${l.start_date}~${l.end_date}</td><td>${statusBadge('pending')}</td><td><button class="btn btn-success btn-sm" onclick="approveLeave(${l.id})">批准</button> <button class="btn btn-danger btn-sm" onclick="rejectLeave(${l.id})">拒绝</button></td></tr>`).join('');
+    pendingHtml += (ld.swaps||[]).map(s => `<tr><td>${s.requester_name}→${s.target_name}</td><td>调班</td><td>-</td><td>${statusBadge('pending')}</td><td><button class="btn btn-success btn-sm" onclick="approveSwap(${s.id})">批准</button> <button class="btn btn-danger btn-sm" onclick="rejectSwap(${s.id})">拒绝</button></td></tr>`).join('');
+    document.getElementById('dash-pending').innerHTML = `<table><thead><tr><th>申请人</th><th>类型</th><th>详情</th><th>状态</th><th>操作</th></tr></thead><tbody>${pendingHtml}</tbody></table>`;
+  } else {
+    document.getElementById('dash-pending').innerHTML = '<div class="empty-state">暂无待审批事项</div>';
+  }
+}
+
+async function loadStores() {
+  const r = await api('/stores');
+  const html = (r.data||[]).map(s => `<tr><td>${s.id}</td><td>${s.name}</td><td>${s.address}</td><td>${s.created_at}</td><td><button class="btn btn-primary btn-sm" onclick='showStoreModal(${JSON.stringify(s)})'>编辑</button> <button class="btn btn-danger btn-sm" onclick="deleteStore(${s.id})">删除</button></td></tr>`).join('');
+  document.getElementById('stores-tbody').innerHTML = html || '<tr><td colspan="5" class="empty-state">暂无数据</td></tr>';
+}
+
+function showStoreModal(data) {
+  const isEdit = !!data;
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><h3>${isEdit?'编辑':'新增'}门店</h3><div class="form-group"><label>名称</label><input id="m-store-name" value="${isEdit?data.name:''}"></div><div class="form-group"><label>地址</label><input id="m-store-addr" value="${isEdit?data.address:''}"></div><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveStore(${isEdit?data.id:'null'})">保存</button></div></div></div>`;
+}
+
+async function saveStore(id) {
+  const name = document.getElementById('m-store-name').value;
+  const address = document.getElementById('m-store-addr').value;
+  if (!name) return alert('请输入名称');
+  if (id) await api(`/stores/${id}`, { method: 'PUT', body: JSON.stringify({ name, address }) });
+  else await api('/stores', { method: 'POST', body: JSON.stringify({ name, address }) });
+  closeModal(); loadStores(); loadStoreSelects();
+}
+
+async function deleteStore(id) {
+  if (!confirm('确定删除？')) return;
+  await api(`/stores/${id}`, { method: 'DELETE' });
+  loadStores(); loadStoreSelects();
+}
+
+async function loadEmployees() {
+  await loadStoreSelects();
+  const r = await api('/employees');
+  employeesCache = r.data || [];
+  const html = employeesCache.map(e => {
+    const store = storesCache.find(s => s.id === e.store_id);
+    return `<tr><td>${e.id}</td><td>${e.name}</td><td>${store?store.name:'-'}</td><td>${e.phone}</td><td>${e.role==='admin'?'管理员':'员工'}</td><td><button class="btn btn-primary btn-sm" onclick='showEmployeeModal(${JSON.stringify(e)})'>编辑</button> <button class="btn btn-danger btn-sm" onclick="deleteEmployee(${e.id})">删除</button></td></tr>`;
+  }).join('');
+  document.getElementById('employees-tbody').innerHTML = html || '<tr><td colspan="6" class="empty-state">暂无数据</td></tr>';
+}
+
+function showEmployeeModal(data) {
+  const isEdit = !!data;
+  const storeOpts = storesCache.map(s => `<option value="${s.id}" ${isEdit&&data.store_id===s.id?'selected':''}>${s.name}</option>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><h3>${isEdit?'编辑':'新增'}员工</h3><div class="form-row"><div class="form-group"><label>姓名</label><input id="m-emp-name" value="${isEdit?data.name:''}"></div><div class="form-group"><label>门店</label><select id="m-emp-store">${storeOpts}</select></div></div><div class="form-row"><div class="form-group"><label>电话</label><input id="m-emp-phone" value="${isEdit?data.phone:''}"></div><div class="form-group"><label>角色</label><select id="m-emp-role"><option value="staff" ${isEdit&&data.role==='staff'?'selected':''}>员工</option><option value="admin" ${isEdit&&data.role==='admin'?'selected':''}>管理员</option></select></div></div><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveEmployee(${isEdit?data.id:'null'})">保存</button></div></div></div>`;
+}
+
+async function saveEmployee(id) {
+  const name = document.getElementById('m-emp-name').value;
+  const store_id = parseInt(document.getElementById('m-emp-store').value);
+  const phone = document.getElementById('m-emp-phone').value;
+  const role = document.getElementById('m-emp-role').value;
+  if (!name || !store_id) return alert('请填写必要信息');
+  if (id) await api(`/employees/${id}`, { method: 'PUT', body: JSON.stringify({ name, phone, role, position_ids:[] }) });
+  else await api('/employees', { method: 'POST', body: JSON.stringify({ store_id, name, phone, role }) });
+  closeModal(); loadEmployees();
+}
+
+async function deleteEmployee(id) {
+  if (!confirm('确定删除？')) return;
+  await api(`/employees/${id}`, { method: 'DELETE' });
+  loadEmployees();
+}
+
+async function loadPositions() {
+  const r = await api('/positions');
+  positionsCache = r.data || [];
+  const html = positionsCache.map(p => {
+    const store = storesCache.find(s => s.id === p.store_id);
+    return `<tr><td>${p.id}</td><td>${store?store.name:'-'}</td><td>${p.name}</td><td>${p.min_staff}</td><td><button class="btn btn-primary btn-sm" onclick='showPositionModal(${JSON.stringify(p)})'>编辑</button> <button class="btn btn-danger btn-sm" onclick="deletePosition(${p.id})">删除</button></td></tr>`;
+  }).join('');
+  document.getElementById('positions-tbody').innerHTML = html || '<tr><td colspan="5" class="empty-state">暂无数据</td></tr>';
+}
+
+function showPositionModal(data) {
+  const isEdit = !!data;
+  const storeOpts = storesCache.map(s => `<option value="${s.id}" ${isEdit&&data.store_id===s.id?'selected':''}>${s.name}</option>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><h3>${isEdit?'编辑':'新增'}岗位</h3><div class="form-row"><div class="form-group"><label>门店</label><select id="m-pos-store">${storeOpts}</select></div><div class="form-group"><label>名称</label><input id="m-pos-name" value="${isEdit?data.name:''}"></div></div><div class="form-group"><label>最低人数</label><input type="number" id="m-pos-min" value="${isEdit?data.min_staff:1}" min="1"></div><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="savePosition(${isEdit?data.id:'null'})">保存</button></div></div></div>`;
+}
+
+async function savePosition(id) {
+  const store_id = parseInt(document.getElementById('m-pos-store').value);
+  const name = document.getElementById('m-pos-name').value;
+  const min_staff = parseInt(document.getElementById('m-pos-min').value) || 1;
+  if (!name || !store_id) return alert('请填写必要信息');
+  if (id) await api(`/positions/${id}`, { method: 'PUT', body: JSON.stringify({ name, min_staff }) });
+  else await api('/positions', { method: 'POST', body: JSON.stringify({ store_id, name, min_staff }) });
+  closeModal(); loadPositions();
+}
+
+async function deletePosition(id) {
+  if (!confirm('确定删除？')) return;
+  await api(`/positions/${id}`, { method: 'DELETE' });
+  loadPositions();
+}
+
+async function loadShifts() {
+  const r = await api('/shifts');
+  shiftsCache = r.data || [];
+  const html = shiftsCache.map(s => {
+    const store = storesCache.find(st => st.id === s.store_id);
+    return `<tr><td>${s.id}</td><td>${store?store.name:'-'}</td><td>${s.name}</td><td>${s.start_time}</td><td>${s.end_time}</td><td>${s.is_cross_day?'<span class="badge badge-warning">跨天</span>':'否'}</td><td><button class="btn btn-primary btn-sm" onclick='showShiftModal(${JSON.stringify(s)})'>编辑</button> <button class="btn btn-danger btn-sm" onclick="deleteShift(${s.id})">删除</button></td></tr>`;
+  }).join('');
+  document.getElementById('shifts-tbody').innerHTML = html || '<tr><td colspan="7" class="empty-state">暂无数据</td></tr>';
+}
+
+function showShiftModal(data) {
+  const isEdit = !!data;
+  const storeOpts = storesCache.map(s => `<option value="${s.id}" ${isEdit&&data.store_id===s.id?'selected':''}>${s.name}</option>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><h3>${isEdit?'编辑':'新增'}班次</h3><div class="form-row"><div class="form-group"><label>门店</label><select id="m-shift-store">${storeOpts}</select></div><div class="form-group"><label>名称</label><input id="m-shift-name" value="${isEdit?data.name:''}"></div></div><div class="form-row"><div class="form-group"><label>开始时间</label><input type="time" id="m-shift-start" value="${isEdit?data.start_time:'09:00'}"></div><div class="form-group"><label>结束时间</label><input type="time" id="m-shift-end" value="${isEdit?data.end_time:'18:00'}"></div></div><div class="form-group"><label><input type="checkbox" id="m-shift-cross" ${isEdit&&data.is_cross_day?'checked':''}> 跨天班次</label></div><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveShift(${isEdit?data.id:'null'})">保存</button></div></div></div>`;
+}
+
+async function saveShift(id) {
+  const store_id = parseInt(document.getElementById('m-shift-store').value);
+  const name = document.getElementById('m-shift-name').value;
+  const start_time = document.getElementById('m-shift-start').value;
+  const end_time = document.getElementById('m-shift-end').value;
+  const is_cross_day = document.getElementById('m-shift-cross').checked ? 1 : 0;
+  if (!name || !start_time || !end_time) return alert('请填写必要信息');
+  if (id) await api(`/shifts/${id}`, { method: 'PUT', body: JSON.stringify({ name, start_time, end_time, is_cross_day }) });
+  else await api('/shifts', { method: 'POST', body: JSON.stringify({ store_id, name, start_time, end_time, is_cross_day }) });
+  closeModal(); loadShifts();
+}
+
+async function deleteShift(id) {
+  if (!confirm('确定删除？')) return;
+  await api(`/shifts/${id}`, { method: 'DELETE' });
+  loadShifts();
+}
+
+async function loadSchedule() {
+  const storeId = document.getElementById('sch-store').value;
+  const weekStart = document.getElementById('sch-week').value;
+  if (!storeId || !weekStart) return;
+  const d = new Date(weekStart);
+  const wn = Math.ceil(((d - new Date(d.getFullYear(),0,1))/86400000 + new Date(d.getFullYear(),0,1).getDay()+1)/7);
+  const r = await api(`/schedules?store_id=${storeId}&week_number=${wn}`);
+  const schedules = r.data || [];
+  const days = ['周一','周二','周三','周四','周五','周六','周日'];
+  let html = '<div class="schedule-grid">';
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + i);
+    const dateStr = date.toISOString().slice(0,10);
+    const daySchedules = schedules.filter(s => s.date === dateStr);
+    html += `<div class="schedule-day"><div class="day-header">${days[i]} ${dateStr.slice(5)}</div>`;
+    daySchedules.forEach(s => {
+      const shiftClass = s.is_cross_day ? 'shift-cross' : (s.start_time < '12:00' ? 'shift-morning' : s.start_time < '18:00' ? 'shift-afternoon' : 'shift-night');
+      html += `<div class="schedule-item ${shiftClass}">${s.employee_name} ${s.shift_name}</div>`;
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  document.getElementById('schedule-calendar').innerHTML = html;
+}
+
+function showGenerateWeekModal() {
+  const storeId = document.getElementById('sch-store').value;
+  const weekStart = document.getElementById('sch-week').value;
+  if (!storeId || !weekStart) return alert('请选择门店和周开始日期');
+  const storeEmps = employeesCache.filter(e => e.store_id == storeId);
+  const storePos = positionsCache.filter(p => p.store_id == storeId);
+  const storeShifts = shiftsCache.filter(s => s.store_id == storeId);
+  const empOpts = storeEmps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  const posOpts = storePos.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  const shiftOpts = storeShifts.map(s => `<option value="${s.id}">${s.name} (${s.start_time}-${s.end_time})</option>`).join('');
+  if (!empOpts || !posOpts || !shiftOpts) return alert('请先创建员工、岗位和班次');
+  let rows = '';
+  for (let i = 0; i < 3; i++) {
+    const date = new Date(weekStart); date.setDate(date.getDate());
+    rows += `<tr><td><select class="gen-emp">${empOpts}</select></td><td><select class="gen-pos">${posOpts}</select></td><td><select class="gen-shift">${shiftOpts}</select></td><td><input type="date" class="gen-date" value="${weekStart}"></td></tr>`;
+  }
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal" style="width:680px"><h3>生成周排班</h3><table><thead><tr><th>员工</th><th>岗位</th><th>班次</th><th>日期</th></tr></thead><tbody id="gen-rows">${rows}</tbody></table><button class="btn btn-sm" onclick="addGenRow()">+ 添加行</button><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="generateWeek()">生成</button></div></div></div>`;
+}
+
+function addGenRow() {
+  const storeId = document.getElementById('sch-store').value;
+  const storeEmps = employeesCache.filter(e => e.store_id == storeId);
+  const storePos = positionsCache.filter(p => p.store_id == storeId);
+  const storeShifts = shiftsCache.filter(s => s.store_id == storeId);
+  const empOpts = storeEmps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  const posOpts = storePos.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  const shiftOpts = storeShifts.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  const weekStart = document.getElementById('sch-week').value;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><select class="gen-emp">${empOpts}</select></td><td><select class="gen-pos">${posOpts}</select></td><td><select class="gen-shift">${shiftOpts}</select></td><td><input type="date" class="gen-date" value="${weekStart}"></td>`;
+  document.getElementById('gen-rows').appendChild(tr);
+}
+
+async function generateWeek() {
+  const storeId = parseInt(document.getElementById('sch-store').value);
+  const weekStart = document.getElementById('sch-week').value;
+  const rows = document.querySelectorAll('#gen-rows tr');
+  const assignments = [];
+  rows.forEach(tr => {
+    const employee_id = parseInt(tr.querySelector('.gen-emp').value);
+    const position_id = parseInt(tr.querySelector('.gen-pos').value);
+    const shift_id = parseInt(tr.querySelector('.gen-shift').value);
+    const date = tr.querySelector('.gen-date').value;
+    if (employee_id && position_id && shift_id && date) assignments.push({ employee_id, position_id, shift_id, date });
+  });
+  if (!assignments.length) return alert('请添加排班行');
+  const r = await api('/schedules/generate-week', { method: 'POST', body: JSON.stringify({ store_id: storeId, week_start_date: weekStart, assignments }) });
+  const d = r.data || {};
+  let msg = `成功插入 ${d.inserted||0} 条排班`;
+  if (d.conflicts && d.conflicts.length) msg += `\n冲突: ${d.conflicts.map(c=>c.message).join('; ')}`;
+  if (d.staff_warnings && d.staff_warnings.length) msg += `\n岗位人数不足: ${d.staff_warnings.map(w=>w.message).join('; ')}`;
+  alert(msg);
+  closeModal(); loadSchedule();
+}
+
+async function copyWeekSchedule() {
+  const storeId = parseInt(document.getElementById('sch-store').value);
+  const weekStart = document.getElementById('sch-week').value;
+  if (!storeId || !weekStart) return alert('请选择门店和周开始日期');
+  const from = new Date(weekStart); from.setDate(from.getDate() - 7);
+  const fromStr = from.toISOString().slice(0,10);
+  const r = await api('/schedules/copy-week', { method: 'POST', body: JSON.stringify({ store_id: storeId, from_week_start: fromStr, to_week_start: weekStart }) });
+  const d = r.data || {};
+  alert(`复制完成: 成功${d.copied||0}条, 冲突${(d.conflicts||[]).length}条`);
+  loadSchedule();
+}
+
+async function loadAttendance() {
+  const storeId = document.getElementById('att-store').value;
+  const start = document.getElementById('att-start').value;
+  const end = document.getElementById('att-end').value;
+  if (!storeId) return;
+  let url = `/attendance?store_id=${storeId}`;
+  if (start && end) url += `&start_date=${start}&end_date=${end}`;
+  const r = await api(url);
+  const html = (r.data||[]).map(a => `<tr><td>${a.id}</td><td>${a.employee_name||a.employee_id}</td><td>${a.date}</td><td>${a.clock_in||'-'}</td><td>${a.clock_out||'-'}</td><td>${statusBadge(a.status)}</td></tr>`).join('');
+  document.getElementById('attendance-tbody').innerHTML = html || '<tr><td colspan="6" class="empty-state">暂无数据</td></tr>';
+}
+
+async function loadLeaves() {
+  const storeId = document.getElementById('dash-store')?.value || (storesCache[0]||{}).id;
+  const r = await api(`/leaves?store_id=${storeId}`);
+  const html = (r.data||[]).map(l => `<tr><td>${l.id}</td><td>${l.employee_name||l.employee_id}</td><td>${leaveTypeName(l.type)}</td><td>${l.start_date}</td><td>${l.end_date}</td><td>${l.reason}</td><td>${statusBadge(l.status)}</td><td>${l.status==='pending'?`<button class="btn btn-success btn-sm" onclick="approveLeave(${l.id})">批准</button> <button class="btn btn-danger btn-sm" onclick="rejectLeave(${l.id})">拒绝</button>`:'-'}</td></tr>`).join('');
+  document.getElementById('leaves-tbody').innerHTML = html || '<tr><td colspan="8" class="empty-state">暂无数据</td></tr>';
+
+  const sr = await api(`/swaps?store_id=${storeId}`);
+  const shtml = (sr.data||[]).map(s => `<tr><td>${s.id}</td><td>${s.requester_name||s.requester_id}</td><td>${s.target_name||s.target_employee_id}</td><td>${s.reason||'-'}</td><td>${statusBadge(s.status)}</td><td>${s.status==='pending'?`<button class="btn btn-success btn-sm" onclick="approveSwap(${s.id})">批准</button> <button class="btn btn-danger btn-sm" onclick="rejectSwap(${s.id})">拒绝</button>`:'-'}</td></tr>`).join('');
+  document.getElementById('swaps-tbody').innerHTML = shtml || '<tr><td colspan="6" class="empty-state">暂无数据</td></tr>';
+}
+
+function switchLeaveTab(tab) {
+  document.getElementById('leave-tab-leaves').classList.toggle('hidden', tab !== 'leaves');
+  document.getElementById('leave-tab-swaps').classList.toggle('hidden', tab !== 'swaps');
+  document.querySelectorAll('#page-leaves .tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function showLeaveModal() {
+  const storeId = document.getElementById('dash-store')?.value || (storesCache[0]||{}).id;
+  const storeEmps = employeesCache.filter(e => e.store_id == storeId);
+  const empOpts = storeEmps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><h3>新增请假</h3><div class="form-row"><div class="form-group"><label>员工</label><select id="m-leave-emp">${empOpts}</select></div><div class="form-group"><label>类型</label><select id="m-leave-type"><option value="sick">病假</option><option value="personal">事假</option><option value="annual">年假</option><option value="other">其他</option></select></div></div><div class="form-row"><div class="form-group"><label>开始日期</label><input type="date" id="m-leave-start"></div><div class="form-group"><label>结束日期</label><input type="date" id="m-leave-end"></div></div><div class="form-group"><label>原因</label><textarea id="m-leave-reason" rows="2"></textarea></div><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveLeave()">提交</button></div></div></div>`;
+}
+
+async function saveLeave() {
+  const employee_id = parseInt(document.getElementById('m-leave-emp').value);
+  const emp = employeesCache.find(e => e.id === employee_id);
+  const type = document.getElementById('m-leave-type').value;
+  const start_date = document.getElementById('m-leave-start').value;
+  const end_date = document.getElementById('m-leave-end').value;
+  const reason = document.getElementById('m-leave-reason').value;
+  if (!employee_id || !start_date || !end_date) return alert('请填写必要信息');
+  await api('/leaves', { method: 'POST', body: JSON.stringify({ employee_id, store_id: emp.store_id, type, start_date, end_date, reason }) });
+  closeModal(); loadLeaves();
+}
+
+async function approveLeave(id) {
+  await api(`/leaves/${id}/approve`, { method: 'PUT', body: JSON.stringify({ approver_id: 1 }) });
+  loadLeaves(); loadDashboard();
+}
+
+async function rejectLeave(id) {
+  await api(`/leaves/${id}/reject`, { method: 'PUT', body: JSON.stringify({ approver_id: 1 }) });
+  loadLeaves(); loadDashboard();
+}
+
+function showSwapModal() {
+  const storeId = document.getElementById('dash-store')?.value || (storesCache[0]||{}).id;
+  const storeEmps = employeesCache.filter(e => e.store_id == storeId);
+  const empOpts = storeEmps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this)closeModal()"><div class="modal"><h3>新增调班</h3><div class="form-row"><div class="form-group"><label>申请人</label><select id="m-swap-req">${empOpts}</select></div><div class="form-group"><label>目标人</label><select id="m-swap-tgt">${empOpts}</select></div></div><div class="form-row"><div class="form-group"><label>申请人排班ID</label><input type="number" id="m-swap-req-sch"></div><div class="form-group"><label>目标人排班ID</label><input type="number" id="m-swap-tgt-sch"></div></div><div class="form-group"><label>原因</label><textarea id="m-swap-reason" rows="2"></textarea></div><div class="modal-actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveSwap()">提交</button></div></div></div>`;
+}
+
+async function saveSwap() {
+  const requester_id = parseInt(document.getElementById('m-swap-req').value);
+  const target_employee_id = parseInt(document.getElementById('m-swap-tgt').value);
+  const requester_schedule_id = parseInt(document.getElementById('m-swap-req-sch').value);
+  const target_schedule_id = parseInt(document.getElementById('m-swap-tgt-sch').value);
+  const reason = document.getElementById('m-swap-reason').value;
+  if (!requester_id || !target_employee_id || !requester_schedule_id || !target_schedule_id) return alert('请填写必要信息');
+  await api('/swaps', { method: 'POST', body: JSON.stringify({ requester_id, target_employee_id, requester_schedule_id, target_schedule_id, reason }) });
+  closeModal(); loadLeaves();
+}
+
+async function approveSwap(id) {
+  await api(`/swaps/${id}/approve`, { method: 'PUT', body: JSON.stringify({ approver_id: 1 }) });
+  loadLeaves(); loadDashboard();
+}
+
+async function rejectSwap(id) {
+  await api(`/swaps/${id}/reject`, { method: 'PUT', body: JSON.stringify({ approver_id: 1 }) });
+  loadLeaves(); loadDashboard();
+}
+
+async function loadAbnormal() {
+  const storeId = document.getElementById('abn-store').value;
+  const status = document.getElementById('abn-status').value;
+  if (!storeId) return;
+  let url = `/abnormal?store_id=${storeId}`;
+  if (status) url += `&status=${status}`;
+  const r = await api(url);
+  const html = (r.data||[]).map(a => `<tr><td>${a.id}</td><td>${a.employee_name||a.employee_id}</td><td>${a.date}</td><td>${abnormalTypeName(a.type)}</td><td>${(a.duration||0).toFixed(1)}</td><td>${a.description}</td><td>${statusBadge(a.status)}</td><td>${a.status==='pending'?`<button class="btn btn-success btn-sm" onclick="resolveAbnormal(${a.id})">处理</button> <button class="btn btn-warning btn-sm" onclick="dismissAbnormal(${a.id})">忽略</button>`:'-'}</td></tr>`).join('');
+  document.getElementById('abnormal-tbody').innerHTML = html || '<tr><td colspan="8" class="empty-state">暂无数据</td></tr>';
+}
+
+async function resolveAbnormal(id) {
+  await api(`/abnormal/${id}/resolve`, { method: 'PUT', body: JSON.stringify({ resolved_by: 'admin' }) });
+  loadAbnormal();
+}
+
+async function dismissAbnormal(id) {
+  await api(`/abnormal/${id}/dismiss`, { method: 'PUT', body: JSON.stringify({ resolved_by: 'admin' }) });
+  loadAbnormal();
+}
+
+function closeModal() {
+  document.getElementById('modal-container').innerHTML = '';
+}
+
+async function init() {
+  await loadStoreSelects();
+  loadDashboard();
+}
+
+init();
+</script>
+</body>
+</html>
